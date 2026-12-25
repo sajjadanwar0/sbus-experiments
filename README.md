@@ -2,8 +2,7 @@
 
 **Python experimental harness for the S-Bus paper.**
 
-This repository contains the experiment scripts, datasets, and analysis
-code that produce every empirical measurement reported in:
+This repository contains the scripts, datasets and analysis code behind every measurement in:
 
 > *S-Bus: Automatic Read-Set Reconstruction for Multi-Agent LLM State
 > Coordination.* Sajjad Khan, 2026.
@@ -11,10 +10,10 @@ code that produce every empirical measurement reported in:
 
 **Companion repositories:**
 
-- [`sbus`](https://github.com/sajjadanwar0/sbus) — the Rust workspace
+- [`sbus`](https://github.com/sajjadanwar0/sbus): the Rust workspace
   containing `sbus-server` (the measured system), `sbus-baselines`
   (PG and Redis adapters), and `sbus-proxy` (transparent LLM-API proxy)
-- [`sbus-formals`](https://github.com/sajjadanwar0/sbus-formals) —
+- [`sbus-formals`](https://github.com/sajjadanwar0/sbus-formals):
   TLA+, TLAPS, and Dafny mechanized proofs
 
 ---
@@ -43,10 +42,10 @@ For LLM-driven experiments, see [Running experiments](#running-experiments).
 
 ---
 
-## What's in `results/`
+## Recorded results
 
-Actual outputs from late April 2026, used as the source data for the
-paper's tables and figures:
+The paper's tables and figures use these outputs from late April 2026. They are not in this
+repository, because git ignores `results/`. Running the scripts creates new ones there.
 
 | File | Experiment | Sample size |
 |---|---|---|
@@ -61,42 +60,44 @@ outputs (see [Reproducibility](#reproducibility)).
 
 ---
 
-## PH-3 LLM-judge validation against a human annotator (v2 of preprint)
+## PH-3: the GPT-4o judge and a human annotator
 
-The principal LLM judge (GPT-4o on the frozen three-step PH-3 rubric)
-was independently validated against a human annotator
-(**Zahid Hussain, Mindgigs Peshawar**) on the same 400-pair sample
-using the identical rubric.
+PH-3 asks whether an agent really used a shard. The GPT-4o judge (`gpt-4o-2024-08-06`, frozen
+prompt, temperature 0) and a human annotator, **Zahid Hussain** (Mindgigs Peshawar), labeled the
+same 400 pairs. The judge can answer only yes or no. The human could also answer `unclear`, and
+did so for 256 pairs.
 
-**Result:**
-- Strict κ = 0.93 (n = 93 unambiguous yes/no pairs, 96.8% raw agreement,
-  "almost perfect" on the Landis–Koch banding)
-- Lenient κ = 0.69 (n = 400 including `unclear`, "substantial" banding)
-- Confusion matrix (strict): `first/yes,human/yes = 33`,
-  `first/yes,human/no = 0`, `first/no,human/yes = 3`, `first/no,human/no = 57`
-- Human-annotator self-report over-claim rate: 49% (precision 0.514)
-- LLM-judge self-report over-claim rate: 32% (precision 0.681)
+**Result on the 144 pairs that the human labeled yes or no:**
 
-The human annotator is the stricter annotator on the items both can
-label unambiguously. The LLM judge is therefore a sound proxy for the
-human on the PH-3 was-this-shard-used rubric; the SJ-v4 /
-Dedicated-Shard / Shared-State semantic-quality rubric is a distinct
-rubric still validated by LLM judge only (Limitation L5 in v2 of the
-paper).
+| | Human yes | Human no |
+|---|---|---|
+| GPT-4o yes | 40 | 64 |
+| GPT-4o no | 11 | 29 |
+
+- Raw agreement: 47.9%
+- Cohen's κ = 0.08 (95% bootstrap CI -0.05 to 0.19), "slight" on the Landis–Koch banding
+- Agent self-report over-claim rate: 29% against GPT-4o (238 claims) and 49% against the human
+  (72 claims)
+
+The judge and the human agree little better than chance. The LLM judge is therefore not a proxy
+for a human on this question.
+
+**Correction.** Version 2 of the preprint reported κ = 0.93 between an LLM judge and a human. That
+number compared `first.csv` with the human labels, and `first.csv` holds labels by the author, not
+by an LLM. The result above replaces it.
 
 **Reproduce:**
 
 ```bash
-uv run python score_annotations.py first.csv second_human_annotator.csv
+uv run python score_annotations.py gpt4o_labels.csv second_human_annotator.csv
 ```
 
 **Files:**
-- `first.csv` — labels produced by the principal LLM judge (400 rows)
-- `second_human_annotator.csv` — labels produced by the human annotator (400 rows)
-- `score_annotations.py` — computes Cohen's kappa, confusion matrix,
-  and self-report-vs-annotator precision/recall between any two label
-  files (LLM-vs-LLM, LLM-vs-human, or human-vs-human; the annotator type
-  is determined by what produced the input CSVs, not by the script)
+- `gpt4o_labels.csv`: labels by the GPT-4o judge, run on 25 December 2026 (400 rows)
+- `second_human_annotator.csv`: labels by Zahid Hussain (400 rows)
+- `first.csv`: earlier labels by the author (400 rows). The paper does not use them.
+- `score_annotations.py`: computes Cohen's kappa, the confusion matrix and self-report
+  precision and recall between any two label files
 
 ---
 
@@ -106,7 +107,7 @@ Each script is standalone and supports `--help`. The three most
 informative reproductions, in increasing order of cost:
 
 ```bash
-# 1. Structural-SCR dose-response — exact analytic match per Table XVIII
+# 1. Structural-SCR dose-response, exact analytic match per Table XVIII
 #    ~ 5 min, ~ $0.50
 uv run python exp_sjv5_parallel.py --tasks-limit 1
 
@@ -215,15 +216,16 @@ sbus-experiments/
 ├── tasks.json                      400-row evaluation task pool
 ├── sjv4_tasks.json                 Tasks for Exp. SJ-V4
 ├── shared_state_tasks.json         Tasks for Exp. Shared-State
-├── first.csv                       LLM-judge labels (PH-3 validation, 400 rows)
-├── second_human_annotator.csv      Human-annotator labels (PH-3 validation, 400 rows)
+├── gpt4o_labels.csv                Labels by the GPT-4o judge (PH-3, 400 rows)
+├── first.csv                       Earlier labels by the author, not used in the paper
+├── second_human_annotator.csv      Labels by Zahid Hussain (PH-3, 400 rows)
 ├── score_annotations.py            Cohen's kappa and self-report scorer
 │
 ├── datasets/
 │   ├── tasks_30_multidomain.json   30 tasks across 4 domains (Exp. SJ-V3)
 │   └── long_horizon_tasks.json     15-task long-horizon-planning bench (Exp. B)
 │
-├── results/                        captured experiment outputs (CSV + JSON)
+├── results/                        created when you run the experiments (CSV + JSON)
 ├── run_proxy_ph2.sh                Convenience driver for PROXY-PH2 sweep
 └── run_vocab_scaling.sh            Convenience driver for vocab-size sweep
 ```
@@ -237,7 +239,8 @@ sbus-experiments/
 | `tasks.json` | `run_llm_judges.py` | 400 | CC-BY-4.0 |
 | `sjv4_tasks.json` | `exp_semantic_judge_v4.py` | 20 | CC-BY-4.0 |
 | `shared_state_tasks.json` | `exp_shared_state.py` | 30 | CC-BY-4.0 |
-| `first.csv` | `score_annotations.py` (PH-3 validation) | 400 | CC-BY-4.0 |
+| `gpt4o_labels.csv` | `score_annotations.py` (PH-3) | 400 | CC-BY-4.0 |
+| `first.csv` | not used in the paper | 400 | CC-BY-4.0 |
 | `second_human_annotator.csv` | `score_annotations.py` (PH-3 validation) | 400 | CC-BY-4.0 |
 | `datasets/tasks_30_multidomain.json` | `run_sjv3_parallel.py` | 30 | CC-BY-4.0 |
 | `datasets/long_horizon_tasks.json` | `sdk_compare_v2.py` | 15 | CC-BY-4.0 |
@@ -246,8 +249,7 @@ sbus-experiments/
 
 ## Paper experiment → script mapping
 
-_For paper reviewers: the table below maps every experiment in the
-paper to the script(s) that produce it._
+These tables list the script for each experiment in the paper.
 
 ### A1: Structural conflict prevention
 
@@ -267,7 +269,7 @@ paper to the script(s) that produce it._
 | Exp. PH-2 (`p_hidden = 0.739`) | `measure_phidden_v2.py` (legacy mode) |
 | Exp. PH-3 (semantic extraction, recall/precision) | `measure_phidden_v2.py` (PH-3 mode) |
 | Exp. PH-3 inter-LLM-judge validation (κ=0.46, GPT-4o vs Claude Sonnet 4.6) | `run_llm_judges.py`, `diagnose_disagreements.py` |
-| Exp. PH-3 LLM-vs-human-annotator validation (κ=0.93 strict, n=93) | `score_annotations.py`, `first.csv`, `second_human_annotator.csv` |
+| Exp. PH-3 GPT-4o judge against a human annotator (κ=0.08, n=144) | `score_annotations.py`, `gpt4o_labels.csv`, `second_human_annotator.csv` |
 | Exp. Adversarial-Rhidden | `exp_adversarial_rhidden_v2.py` |
 | Exp. PROXY-PH2 (structural-coverage decomposition) | `exp_proxy_ph2.py` |
 | Exp. PROXY-PH2 cross-backbone (Anthropic Haiku 4.5) | `exp_proxy_ph2_haiku.py` |
@@ -282,7 +284,7 @@ paper to the script(s) that produce it._
 | Exp. PG-Comparison Rust-Native (against `sbus-baselines`) | `pg_comparison.py` |
 | Exp. PG-Contention (three backends, contention) | `pg_bench_contention.py`, `exp_pg_contention.py` |
 
-### A4: Backbone generalisation
+### A4: Backbone generalization
 
 | Paper experiment | Script(s) |
 |---|---|
@@ -312,14 +314,13 @@ paper to the script(s) that produce it._
 
 LLM-driven experiments are not bit-reproducible. Expect:
 
-- **Identical structural results** — commit counts, conflict counts,
+- **Identical structural results**: commit counts, conflict counts,
   HTTP-status distributions, and view-divergence counters. These are
   deterministic given the ACP retry logic, version checks, and the
   server-side counters; they do not depend on LLM stochasticity.
-- **Approximate semantic results** — judge labels, content-quality
+- **Approximate semantic results**: judge labels, content-quality
   scores, and IAA estimates vary by ≈ 5 pp across runs at temperature 0,
-  more under higher temperatures. The shipped `results/*.csv` files
-  are exact run records; fresh runs produce statistically equivalent
+  more under higher temperatures. Fresh runs produce statistically equivalent
   but not bit-identical outputs.
 
 For deterministic structural validation, set `OPENAI_TEMPERATURE=0` and
@@ -333,7 +334,7 @@ The Workload-B experiment relies on the server-side
 in `sbus-server`). The harness reads these counters at the end of
 each trial; the structural results are independent of LLM determinism.
 
-The PH-3 LLM-vs-human-annotator validation (`first.csv`,
+The PH-3 comparison of the GPT-4o judge and the human annotator (`gpt4o_labels.csv`,
 `second_human_annotator.csv`, `score_annotations.py`) is bit-reproducible:
 the CSVs are static and the kappa computation is deterministic.
 
@@ -360,5 +361,5 @@ the CSVs are static and the kappa computation is deterministic.
 ## License
 
 - Code: MIT (see `LICENSE`).
-- Datasets in `datasets/` and the top-level `*_tasks.json`, `first.csv`,
+- Datasets in `datasets/` and the top-level `*_tasks.json`, `gpt4o_labels.csv`, `first.csv`,
   and `second_human_annotator.csv` files: CC-BY-4.0.
